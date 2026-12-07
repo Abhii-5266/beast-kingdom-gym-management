@@ -10,15 +10,20 @@ app.use(express.json());
 // MySQL Connection Pool (matches your existing beast_kingdom database)
 const PORT = Number(process.env.PORT) || 8080;
 
+const useSsl =
+  process.env.DB_SSL === "true" || Number(process.env.DB_PORT) === 4000;
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || "root",
   password: process.env.DB_PASSWORD || "abhi",
   database: process.env.DB_NAME || "beast_kingdom",
-  allowPublicKeyRetrieval: true,
+  ssl: useSsl ? { minVersion: "TLSv1.2", rejectUnauthorized: true } : undefined,
   waitForConnections: true,
-  connectionLimit: 10
+  connectionLimit: 10,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 0
 });
 // Auto-create tables if they don't exist yet (Hibernate-compatible schema)
 async function initDatabase() {
