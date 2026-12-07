@@ -1,6 +1,9 @@
 const { useState, useEffect, useRef } = React;
 
-const BASE_URL = "http://localhost:8080";
+const BASE_URL =
+  window.location.origin && window.location.origin.startsWith("http")
+    ? window.location.origin
+    : "http://localhost:8080";
 const API = {
   login: `${BASE_URL}/api/auth/login`,
   plans: `${BASE_URL}/api/plans`,
