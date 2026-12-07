@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BEAST KINGDOM | Kinetic Luxury Strength & Performance Club</title>
+
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            display: ['Oswald', 'sans-serif'],
+            crown: ['Cinzel', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            beast: {
+              dark: '#060608',
+              card: '#0e0e12',
+              border: '#232329',
+              amber: '#f59e0b',
+              gold: '#fbbf24',
+              red: '#ef4444',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="css/kinetic.css" />
+
+  <!-- React 18 & Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-zinc-950">
+  <!-- Ambient Molten Ember Particle Canvas -->
+  <canvas id="kinetic-canvas" class="fixed inset-0 z-0 pointer-events-none opacity-80"></canvas>
+
+  <!-- Custom Magnetic Telemetry Reticle Cursor -->
+  <div id="cursor-outer" class="hidden md:flex fixed top-0 left-0 w-10 h-10 -ml-5 -mt-5 rounded-full border border-amber-500/60 pointer-events-none z-[90] items-center justify-center transition-[width,height,margin,background-color,border-color] duration-200">
+    <span id="cursor-label" class="font-mono text-[8px] font-bold tracking-widest text-amber-300 uppercase opacity-0 transition-opacity duration-200 whitespace-nowrap"></span>
+  </div>
+  <div id="cursor-dot" class="hidden md:block fixed top-0 left-0 w-2 h-2 -ml-1 -mt-1 rounded-full bg-amber-400 shadow-[0_0_12px_#fbbf24] pointer-events-none z-[91]"></div>
+
+  <!-- React Mount Point -->
+  <div id="root" class="relative z-10"></div>
+
+  <!-- Ambient Particle & Custom Reticle Engine -->
+  <script>
+    (function initKineticEnvironment() {
+      const canvas = document.getElementById('kinetic-canvas');
+      const ctx = canvas.getContext('2d');
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+      const mouse = { x: width / 2, y: height / 2, active: false };
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+      window.addEventListener('mousemove', (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        mouse.active = true;
+      });
+
+      class EmberParticle {
+        constructor() { this.reset(true); }
+        reset(initial = false) {
+          this.x = Math.random() * width;
+          this.y = initial ? Math.random() * height : height + 20;
+          this.size = Math.random() * 2.3 + 0.6;
+          this.speedY = -(Math.random() * 0.8 + 0.25);
+          this.speedX = (Math.random() - 0.5) * 0.4;
+          this.alpha = Math.random() * 0.6 + 0.15;
+          this.isCrimson = Math.random() > 0.78;
+        }
+        update() {
+          this.y += this.speedY;
+          this.x += this.speedX + Math.sin(this.y * 0.012) * 0.25;
+          if (mouse.active) {
+            const dx = this.x - mouse.x;
+            const dy = this.y - mouse.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 130 && dist > 0) {
+              const force = (130 - dist) / 130;
+              this.x += (dx / dist) * force * 2.2;
+              this.y += (dy / dist) * force * 2.2;
+            }
+          }
+          if (this.y < -20 || this.x < -30 || this.x > width + 30) this.reset(false);
+        }
+        draw() {
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fillStyle = this.isCrimson ? `rgba(239, 68, 68, ${this.alpha})` : `rgba(251, 191, 36, ${this.alpha})`;
+          ctx.fill();
+        }
+      }
+
+      const count = window.innerWidth < 768 ? 35 : 70;
+      const embers = Array.from({ length: count }, () => new EmberParticle());
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < embers.length; i++) {
+          embers[i].update();
+          embers[i].draw();
+          for (let j = i + 1; j < embers.length; j++) {
+            const dx = embers[i].x - embers[j].x;
+            const dy = embers[i].y - embers[j].y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 95) {
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(245, 158, 11, ${(1 - dist / 95) * 0.11})`;
+              ctx.lineWidth = 0.6;
+              ctx.moveTo(embers[i].x, embers[i].y);
+              ctx.lineTo(embers[j].x, embers[j].y);
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+
+      // Custom Reticle Cursor
+      const cursorOuter = document.getElementById('cursor-outer');
+      const cursorDot = document.getElementById('cursor-dot');
+      const cursorLabel = document.getElementById('cursor-label');
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        document.body.classList.add('custom-cursor-active');
+        let outerX = width / 2, outerY = height / 2, targetX = width / 2, targetY = height / 2;
+        window.addEventListener('mousemove', (e) => {
+          targetX = e.clientX;
+          targetY = e.clientY;
+          cursorDot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+        });
+        function loopCursor() {
+          outerX += (targetX - outerX) * 0.18;
+          outerY += (targetY - outerY) * 0.18;
+          cursorOuter.style.transform = `translate3d(${outerX}px, ${outerY}px, 0)`;
+          requestAnimationFrame(loopCursor);
+        }
+        loopCursor();
+
+        document.addEventListener('mouseover', (e) => {
+          const el = e.target.closest('[data-cursor], button, a');
+          if (el) {
+            cursorOuter.classList.add('w-20', 'h-20', '-ml-10', '-mt-10', 'bg-amber-500/10', 'border-amber-400');
+            cursorOuter.classList.remove('w-10', 'h-10', '-ml-5', '-mt-5');
+            cursorLabel.textContent = el.getAttribute('data-cursor') || 'ENGAGE';
+            cursorLabel.classList.remove('opacity-0');
+          }
+        });
+        document.addEventListener('mouseout', (e) => {
+          const el = e.target.closest('[data-cursor], button, a');
+          if (el) {
+            cursorOuter.classList.remove('w-20', 'h-20', '-ml-10', '-mt-10', 'bg-amber-500/10', 'border-amber-400');
+            cursorOuter.classList.add('w-10', 'h-10', '-ml-5', '-mt-5');
+            cursorLabel.classList.add('opacity-0');
+          }
+        });
+      }
+    })();
+  </script>
+
+  <script type="text/babel" src="js/app.jsx"></script>
+</body>
+</html>

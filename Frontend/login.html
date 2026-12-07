@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BEAST KINGDOM | Biometric Command Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            display: ['Oswald', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="css/kinetic.css" />
+</head>
+<body class="min-h-screen bg-[#060608] text-zinc-100 flex items-center justify-center p-4 relative overflow-hidden">
+  <!-- Background Glow -->
+  <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 50% 30%, rgba(245,158,11,0.16), transparent 60%);"></div>
+
+  <div class="w-full max-w-md relative z-10">
+    <a href="index.html" class="inline-flex items-center gap-2 font-mono text-xs text-zinc-400 hover:text-amber-400 uppercase tracking-widest mb-6 transition-colors">
+      ← Return to Kingdom Arena
+    </a>
+
+    <div class="molten-border bg-[#0e0e12]/95 backdrop-blur-xl border border-zinc-800 rounded-3xl p-8 shadow-[0_0_70px_rgba(245,158,11,0.15)] relative overflow-hidden">
+      <div class="scan-laser absolute left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_12px_#fbbf24] pointer-events-none"></div>
+
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-red-600 p-0.5 shadow-lg shadow-amber-500/25">
+          <div class="w-full h-full bg-zinc-950 rounded-[14px] flex items-center justify-center">
+            <svg class="w-7 h-7 text-amber-500" viewBox="0 0 64 64" fill="none">
+              <path d="M12 20L20 30L32 14L44 30L52 20L48 44H16L12 20Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M16 50H48" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="32" cy="34" r="3" fill="currentColor"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <span class="font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-amber-400">SECTOR 00 // OVERRIDE</span>
+          <h1 class="font-display text-2xl font-bold uppercase tracking-wider text-white">Command Center</h1>
+        </div>
+      </div>
+
+      <p class="text-sm text-zinc-400 mb-6">
+        Authenticate with administrator credentials to access live MySQL athlete rosters, revenue telemetry, and digital receipts.
+      </p>
+
+      <div id="error-box" class="hidden mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 font-mono text-xs"></div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Commander ID</label>
+          <input type="text" id="username" required value="abhi" placeholder="abhi" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Access Key</label>
+          <input type="password" id="password" required value="abhi123" placeholder="••••••••" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 focus:outline-none" />
+        </div>
+        <button type="submit" id="login-btn" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-widest shadow-lg shadow-amber-500/25 transition-all">
+          Initialize Command Session →
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-zinc-800/80 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+        <span>API: LOCALHOST:8080</span>
+        <span>DEFAULT: abhi / abhi123</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = "http://localhost:8080";
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("login-btn");
+      const errBox = document.getElementById("error-box");
+      errBox.classList.add("hidden");
+      btn.textContent = "VERIFYING CREDENTIALS...";
+
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      try {
+        const res = await fetch(`${BASE_URL}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || "Invalid credentials");
+        }
+        sessionStorage.setItem("bk_admin_logged_in", "true");
+        sessionStorage.setItem("bk_admin_user", username);
+        window.location.href = "index.html#admin";
+      } catch (err) {
+        errBox.textContent = "ACCESS DENIED: " + err.message + " (Make sure Backend server.js is running on port 8080)";
+        errBox.classList.remove("hidden");
+        btn.textContent = "Initialize Command Session →";
+      }
+    });
+  </script>
+</body>
+</html>

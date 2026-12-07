@@ -1,0 +1,14 @@
+{
+  "name": "beast-kingdom-gym-management",
+  "version": "1.0.0",
+  "description": "Beast Kingdom Gym Management System - Node.js, Express, MySQL & React",
+  "main": "server.js",
+  "scripts": {
+   "start": "node --env-file=.env server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5"
+  }
+}
