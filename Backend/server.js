@@ -1,11 +1,16 @@
 const express = require("express");
 const mysql = require("mysql2/promise");
 const cors = require("cors");
+const path = require("path");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Serve static files from Frontend folder
+const frontendDir = path.join(__dirname, "../Frontend");
+app.use(express.static(frontendDir));
 
 // MySQL Connection Pool (matches your existing beast_kingdom database)
 const PORT = Number(process.env.PORT) || 8080;
@@ -25,6 +30,7 @@ const pool = mysql.createPool({
   enableKeepAlive: true,
   keepAliveInitialDelay: 0
 });
+
 // Auto-create tables if they don't exist yet (Hibernate-compatible schema)
 async function initDatabase() {
   const conn = await pool.getConnection();
@@ -81,13 +87,16 @@ async function initDatabase() {
   }
 }
 
-// ==================== HEALTH & AUTH ====================
-app.get("/", (req, res) => res.json({ status: "Beast Kingdom Node.js + Express API is running on port 8080" }));
-
-app.get("/api/health", (req, res) => {
-  res.send("Beast Kingdom Node.js + Express backend is running");
+// ==================== FRONTEND ENTRY & HEALTH ====================
+app.get("/", (req, res) => {
+  res.sendFile(path.join(frontendDir, "login.html"));
 });
 
+app.get("/api/health", (req, res) => {
+  res.json({ status: "Beast Kingdom Node.js + Express API is running", port: PORT });
+});
+
+// ==================== AUTH API ====================
 app.post("/api/auth/login", (req, res) => {
   const { username, password } = req.body || {};
   if (username === "abhi" && password === "abhi123") {
