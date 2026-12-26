@@ -115,6 +115,11 @@ function App() {
   const [sfxOn, setSfxOn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Custom Cursor State
+  const [cursorPos, setCursorPos] = useState({ x: -100, y: -100 });
+  const [cursorLabel, setCursorLabel] = useState("");
+  const [cursorHover, setCursorHover] = useState(false);
+
   // Preloader
   const [preloaderPct, setPreloaderPct] = useState(0);
   const [preloaderDone, setPreloaderDone] = useState(false);
@@ -172,6 +177,42 @@ function App() {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3500);
   };
+
+  // Custom Cursor Controller
+  useEffect(() => {
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const syncBodyClass = () => {
+      if (finePointer.matches) {
+        document.body.classList.add("custom-cursor-active");
+      } else {
+        document.body.classList.remove("custom-cursor-active");
+      }
+    };
+    syncBodyClass();
+    finePointer.addEventListener("change", syncBodyClass);
+
+    const onMouseMove = (e) => {
+      setCursorPos({ x: e.clientX, y: e.clientY });
+      const interactive = e.target.closest("[data-cursor], a, button, select, input, label");
+      if (interactive) {
+        setCursorHover(true);
+        setCursorLabel(interactive.getAttribute("data-cursor") || "");
+        document.body.classList.add("cursor-hover");
+      } else {
+        setCursorHover(false);
+        setCursorLabel("");
+        document.body.classList.remove("cursor-hover");
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    return () => {
+      finePointer.removeEventListener("change", syncBodyClass);
+      window.removeEventListener("mousemove", onMouseMove);
+      document.body.classList.remove("custom-cursor-active");
+      document.body.classList.remove("cursor-hover");
+    };
+  }, []);
 
   // Preloader timer
   useEffect(() => {
@@ -238,7 +279,7 @@ function App() {
 
   // Bio-Lab Real-Time Calculation
   const calcBio = () => {
-    let bmr = 10 * bioWeight + 6.25 * bioHeight - 5 * bioAge + (bioGender === "male" ? 5 : -161);
+    const bmr = 10 * bioWeight + 6.25 * bioHeight - 5 * bioAge + (bioGender === "male" ? 5 : -161);
     let tdee = Math.round(bmr * bioActivity);
     if (bioGoal === "cut") tdee -= 450;
     if (bioGoal === "bulk") tdee += 350;
@@ -280,7 +321,7 @@ function App() {
         playSfx(sfxOn, "chime");
       }
     } catch (e) {
-      showToast("Connect Backend server.js on port 8080 to generate AI meal plans.", "err");
+      showToast("Connect Backend server.js to generate AI meal plans.", "err");
     } finally {
       setLoadingDiet(false);
     }
@@ -304,7 +345,6 @@ function App() {
     const end = addMonthsStr(start, keycardModal.duration);
 
     try {
-      // Save new member directly to MySQL via Express API
       const mRes = await fetch(API.members, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -523,6 +563,20 @@ function App() {
 
   return (
     <div className="min-h-screen relative">
+      {/* Custom Cursor Overlay */}
+      <div
+        aria-hidden="true"
+        className={`hidden md:flex fixed top-0 left-0 pointer-events-none z-[90] items-center gap-2 transition-transform duration-75 ease-out ${cursorHover ? "scale-110" : "scale-100"}`}
+        style={{ transform: `translate3d(${cursorPos.x}px, ${cursorPos.y}px, 0) translate(-50%, -50%)` }}
+      >
+        <span className="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]" />
+        {cursorLabel && (
+          <span className="px-2 py-0.5 rounded bg-zinc-950/95 border border-amber-500/50 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300 whitespace-nowrap">
+            {cursorLabel}
+          </span>
+        )}
+      </div>
+
       {/* ================================================================= */}
       {/* 0. CINEMATIC BIOMETRIC PRELOADER                                  */}
       {/* ================================================================= */}
@@ -540,7 +594,7 @@ function App() {
           <div className="w-56 h-1 bg-zinc-900 rounded-full overflow-hidden mt-4 border border-zinc-800">
             <div className="h-full bg-gradient-to-r from-amber-500 via-yellow-300 to-red-500 transition-all duration-100" style={{ width: `${preloaderPct}%` }} />
           </div>
-          <button onClick={() => setPreloaderDone(true)} className="mt-6 font-mono text-[10px] uppercase tracking-widest text-zinc-500 hover:text-amber-400">
+          <button type="button" onClick={() => setPreloaderDone(true)} aria-label="Skip loading screen" title="Skip Sequence" className="mt-6 font-mono text-[10px] uppercase tracking-widest text-zinc-500 hover:text-amber-400">
             [ Skip Sequence ]
           </button>
         </div>
@@ -548,7 +602,7 @@ function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 z-[95] px-5 py-3.5 rounded-2xl border backdrop-blur-xl font-mono text-xs font-bold shadow-2xl ${toast.type === "err" ? "bg-red-950/90 border-red-500/50 text-red-200" : "bg-zinc-950/90 border-amber-500/50 text-amber-300"}`}>
+        <div role="status" className={`fixed bottom-6 right-6 z-[95] px-5 py-3.5 rounded-2xl border backdrop-blur-xl font-mono text-xs font-bold shadow-2xl ${toast.type === "err" ? "bg-red-950/90 border-red-500/50 text-red-200" : "bg-zinc-950/90 border-amber-500/50 text-amber-300"}`}>
           {toast.msg}
         </div>
       )}
@@ -581,14 +635,14 @@ function App() {
                 </span>
                 <span className="font-mono text-[9px] font-semibold tracking-[0.28em] text-zinc-400 uppercase mt-1 flex items-center gap-1.5">
                   <span className={`w-1.5 h-1.5 rounded-full ${apiOnline ? "bg-emerald-400" : "bg-amber-500"}`}></span>
-                  {apiOnline ? "MYSQL LIVE // 8080" : "IRON & PERFORMANCE"}
+                  {apiOnline ? "MYSQL LIVE // CLOUD" : "IRON & PERFORMANCE"}
                 </span>
               </div>
             </a>
 
             {/* Desktop Nav */}
             {viewMode === "public" && (
-              <nav className="hidden lg:flex items-center space-x-7">
+              <nav aria-label="Primary Navigation" className="hidden lg:flex items-center space-x-7">
                 <a href="#facilities" data-cursor="ARENAS" className="text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-400 transition-colors">Facilities</a>
                 <a href="#schedule" data-cursor="FORGE" className="text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-400 transition-colors">Schedule</a>
                 <a href="#trainers" data-cursor="COACHES" className="text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-amber-400 transition-colors">Vanguard</a>
@@ -600,8 +654,11 @@ function App() {
             {/* Right Controls */}
             <div className="hidden md:flex items-center gap-3">
               <button
+                type="button"
                 onClick={() => { const next = !sfxOn; setSfxOn(next); if (next) playSfx(true, "chime"); }}
                 data-cursor="AUDIO"
+                aria-label="Toggle sound effects"
+                title="Toggle Sound Effects"
                 className="px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 hover:border-amber-500/50 text-zinc-400 hover:text-amber-400 font-mono text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 transition-all"
               >
                 <span className={`w-2 h-2 rounded-full ${sfxOn ? "bg-amber-400 animate-ping" : "bg-zinc-600"}`}></span>
@@ -610,6 +667,7 @@ function App() {
 
               {isAdminAuth ? (
                 <button
+                  type="button"
                   onClick={() => { setViewMode(viewMode === "admin" ? "public" : "admin"); playSfx(sfxOn, "thud"); }}
                   data-cursor="COMMAND"
                   className="px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/40 hover:bg-amber-500 hover:text-zinc-950 rounded-xl transition-all"
@@ -628,6 +686,7 @@ function App() {
 
               {viewMode === "public" && (
                 <button
+                  type="button"
                   onClick={() => openKeycard("Free 3-Day VIP Pass", "VIP TRIAL", "Free 3-Day Trial", 0, 0)}
                   data-cursor="PASS"
                   className="px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-zinc-950 bg-amber-500 hover:bg-amber-400 rounded-xl shadow-lg shadow-amber-500/25 transition-all"
@@ -639,7 +698,13 @@ function App() {
 
             {/* Mobile Hamburger */}
             <div className="md:hidden flex items-center gap-2">
-              <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2.5 rounded-xl text-zinc-300 hover:bg-zinc-800 border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Toggle mobile menu"
+                title="Toggle Menu"
+                className="p-2.5 rounded-xl text-zinc-300 hover:bg-zinc-800 border border-zinc-800"
+              >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={mobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
                 </svg>
@@ -658,7 +723,7 @@ function App() {
             <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 rounded-xl text-sm font-medium text-zinc-200 hover:bg-zinc-900">05 // Memberships</a>
             <div className="pt-2 grid grid-cols-2 gap-3">
               <a href="login.html" className="py-3 text-center text-xs font-mono font-bold uppercase text-white border border-zinc-700 rounded-xl">Admin Login</a>
-              <button onClick={() => { setMobileMenuOpen(false); openKeycard("Free 3-Day VIP Pass", "VIP TRIAL", "Free Trial", 0, 0); }} className="py-3 text-center text-xs font-extrabold uppercase text-zinc-950 bg-amber-500 rounded-xl">Free Pass</button>
+              <button type="button" onClick={() => { setMobileMenuOpen(false); openKeycard("Free 3-Day VIP Pass", "VIP TRIAL", "Free Trial", 0, 0); }} className="py-3 text-center text-xs font-extrabold uppercase text-zinc-950 bg-amber-500 rounded-xl">Free Pass</button>
             </div>
           </div>
         )}
@@ -670,7 +735,7 @@ function App() {
       {viewMode === "public" ? (
         <main>
           {/* Fixed Scroll-Linked Telemetry HUD */}
-          <aside className="hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-3 pointer-events-none">
+          <aside aria-label="Scroll Telemetry" className="hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-3 pointer-events-none">
             <div className="bg-zinc-950/85 backdrop-blur-md border border-zinc-800/90 rounded-xl px-3 py-2 text-right shadow-xl">
               <div className="font-mono text-[9px] text-zinc-500 uppercase tracking-widest">Active Sector</div>
               <div className="font-mono text-xs font-bold text-amber-400 mt-0.5">{activeSector}</div>
@@ -710,7 +775,7 @@ function App() {
                   <a href="#pricing" data-cursor="CLAIM" className="px-8 py-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-sm uppercase tracking-widest text-center shadow-[0_0_35px_rgba(245,158,11,0.35)] transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2.5">
                     Claim Membership →
                   </a>
-                  <button onClick={() => openKeycard("Free 3-Day All-Access Pass", "FREE TRIAL", "Free 3-Day Trial", 0, 0)} data-cursor="ENTER" className="px-8 py-4 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 text-white border border-zinc-700 hover:border-amber-500/60 font-bold text-sm uppercase tracking-widest text-center backdrop-blur-md transition-all">
+                  <button type="button" onClick={() => openKeycard("Free 3-Day All-Access Pass", "FREE TRIAL", "Free 3-Day Trial", 0, 0)} data-cursor="ENTER" className="px-8 py-4 rounded-xl bg-zinc-950/80 hover:bg-zinc-900 text-white border border-zinc-700 hover:border-amber-500/60 font-bold text-sm uppercase tracking-widest text-center backdrop-blur-md transition-all">
                     Forge Free Day Pass
                   </button>
                 </div>
@@ -819,7 +884,7 @@ function App() {
                           ))}
                         </ul>
                       </div>
-                      <button onClick={() => setFacilityModal(f)} className="mt-6 w-full py-3 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-amber-400 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
+                      <button type="button" onClick={() => setFacilityModal(f)} className="mt-6 w-full py-3 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-amber-400 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
                         Inspect Equipment Specs →
                       </button>
                     </div>
@@ -850,6 +915,7 @@ function App() {
                   { id: "combat", label: "Combat & Striking" }
                 ].map((tab) => (
                   <button
+                    type="button"
                     key={tab.id}
                     onClick={() => { setScheduleFilter(tab.id); playSfx(sfxOn, "thud"); }}
                     className={`px-5 py-2.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all ${scheduleFilter === tab.id ? "bg-amber-500 text-zinc-950 shadow-lg shadow-amber-500/20" : "bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800"}`}
@@ -879,7 +945,7 @@ function App() {
                       </div>
                     </div>
 
-                    <button onClick={() => openKeycard(`Class Spot: ${cls.title}`, "CLASS PASS", cls.title, 1, 0)} className="mt-6 w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-zinc-200 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
+                    <button type="button" onClick={() => openKeycard(`Class Spot: ${cls.title}`, "CLASS PASS", cls.title, 1, 0)} className="mt-6 w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-zinc-200 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
                       Reserve Battleground Spot
                     </button>
                   </TiltCard>
@@ -917,7 +983,7 @@ function App() {
                       <h3 className="font-display text-xl font-bold text-white uppercase">{c.name}</h3>
                       <p className="font-mono text-[11px] text-zinc-400 mt-1">{c.creds}</p>
                       <p className="text-xs text-zinc-300 mt-3 leading-relaxed">{c.bio}</p>
-                      <button onClick={() => openKeycard(`1-on-1 Consult: ${c.name}`, "COACH CONSULT", `PT Consult (${c.name})`, 1, 0)} className="mt-4 w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-zinc-200 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
+                      <button type="button" onClick={() => openKeycard(`1-on-1 Consult: ${c.name}`, "COACH CONSULT", `PT Consult (${c.name})`, 1, 0)} className="mt-4 w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-amber-500 hover:text-zinc-950 text-zinc-200 font-mono text-xs font-bold uppercase tracking-wider border border-zinc-800 transition-colors">
                         Book Session
                       </button>
                     </div>
@@ -962,15 +1028,15 @@ function App() {
                     <div className="mt-6 space-y-5">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Profile</label>
-                          <select value={bioGender} onChange={(e) => setBioGender(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+                          <label htmlFor="bio-profile-select" className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Profile</label>
+                          <select id="bio-profile-select" aria-label="Athlete Profile" value={bioGender} onChange={(e) => setBioGender(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
                             <option value="male">Male Athlete</option>
                             <option value="female">Female Athlete</option>
                           </select>
                         </div>
                         <div>
-                          <label className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Intensity</label>
-                          <select value={bioActivity} onChange={(e) => setBioActivity(Number(e.target.value))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+                          <label htmlFor="bio-intensity-select" className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Intensity</label>
+                          <select id="bio-intensity-select" aria-label="Training Intensity" value={bioActivity} onChange={(e) => setBioActivity(Number(e.target.value))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
                             <option value={1.375}>Light (1–3d/wk)</option>
                             <option value={1.55}>Moderate (3–5d/wk)</option>
                             <option value={1.725}>Heavy (6–7d/wk)</option>
@@ -978,8 +1044,8 @@ function App() {
                           </select>
                         </div>
                         <div>
-                          <label className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Diet Type</label>
-                          <select value={dietPref} onChange={(e) => setDietPref(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
+                          <label htmlFor="bio-diet-select" className="block font-mono text-[10px] font-semibold text-zinc-400 uppercase mb-1">Diet Type</label>
+                          <select id="bio-diet-select" aria-label="Diet Preference" value={dietPref} onChange={(e) => setDietPref(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:border-amber-500 focus:outline-none">
                             <option value="Vegetarian">Vegetarian</option>
                             <option value="Non-vegetarian">Non-Vegetarian</option>
                             <option value="Vegan">Vegan</option>
@@ -990,28 +1056,28 @@ function App() {
                       <div className="space-y-4 bg-zinc-950/70 border border-zinc-800/80 rounded-2xl p-4">
                         <div>
                           <div className="flex justify-between font-mono text-xs mb-1.5">
-                            <span className="text-zinc-400 uppercase">Age</span>
+                            <label htmlFor="bio-age-range" className="text-zinc-400 uppercase">Age</label>
                             <span className="text-amber-400 font-bold">{bioAge} YRS</span>
                           </div>
-                          <input type="range" min="16" max="75" value={bioAge} onChange={(e) => setBioAge(Number(e.target.value))} className="w-full beast-slider" />
+                          <input id="bio-age-range" aria-label="Age in years" type="range" min="16" max="75" value={bioAge} onChange={(e) => setBioAge(Number(e.target.value))} className="w-full beast-slider" />
                         </div>
                         <div>
                           <div className="flex justify-between font-mono text-xs mb-1.5">
-                            <span className="text-zinc-400 uppercase">Body Mass</span>
+                            <label htmlFor="bio-weight-range" className="text-zinc-400 uppercase">Body Mass</label>
                             <span className="text-amber-400 font-bold">{bioWeight} KG</span>
                           </div>
-                          <input type="range" min="42" max="165" value={bioWeight} onChange={(e) => setBioWeight(Number(e.target.value))} className="w-full beast-slider" />
+                          <input id="bio-weight-range" aria-label="Body mass in kilograms" type="range" min="42" max="165" value={bioWeight} onChange={(e) => setBioWeight(Number(e.target.value))} className="w-full beast-slider" />
                         </div>
                         <div>
                           <div className="flex justify-between font-mono text-xs mb-1.5">
-                            <span className="text-zinc-400 uppercase">Height</span>
+                            <label htmlFor="bio-height-range" className="text-zinc-400 uppercase">Height</label>
                             <span className="text-amber-400 font-bold">{bioHeight} CM</span>
                           </div>
-                          <input type="range" min="140" max="215" value={bioHeight} onChange={(e) => setBioHeight(Number(e.target.value))} className="w-full beast-slider" />
+                          <input id="bio-height-range" aria-label="Height in centimeters" type="range" min="140" max="215" value={bioHeight} onChange={(e) => setBioHeight(Number(e.target.value))} className="w-full beast-slider" />
                         </div>
                       </div>
 
-                      <button onClick={generateAiDiet} disabled={loadingDiet} className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all">
+                      <button type="button" onClick={generateAiDiet} disabled={loadingDiet} className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all">
                         {loadingDiet ? "SYNTHESIZING AI MEAL PROTOCOL..." : `Generate ${dietPref} Meal Plan (${bio.tdee} kcal)`}
                       </button>
                     </div>
@@ -1100,10 +1166,10 @@ function App() {
                 </p>
 
                 <div className="mt-8 inline-flex items-center p-1.5 rounded-2xl bg-zinc-900 border border-zinc-800">
-                  <button onClick={() => setBillingPeriod("monthly")} className={`px-5 py-2 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all ${billingPeriod === "monthly" ? "bg-amber-500 text-zinc-950" : "text-zinc-400 hover:text-white"}`}>
+                  <button type="button" onClick={() => setBillingPeriod("monthly")} className={`px-5 py-2 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all ${billingPeriod === "monthly" ? "bg-amber-500 text-zinc-950" : "text-zinc-400 hover:text-white"}`}>
                     Monthly
                   </button>
-                  <button onClick={() => setBillingPeriod("annual")} className={`px-5 py-2 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${billingPeriod === "annual" ? "bg-amber-500 text-zinc-950" : "text-zinc-400 hover:text-white"}`}>
+                  <button type="button" onClick={() => setBillingPeriod("annual")} className={`px-5 py-2 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${billingPeriod === "annual" ? "bg-amber-500 text-zinc-950" : "text-zinc-400 hover:text-white"}`}>
                     Annual <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px]">Save 20%</span>
                   </button>
                 </div>
@@ -1139,6 +1205,7 @@ function App() {
                         </ul>
                       </div>
                       <button
+                        type="button"
                         onClick={() => openKeycard(`${t.name} (${billingPeriod})`, t.name.toUpperCase(), t.name, dur, billingPeriod === "annual" ? price * 12 : price)}
                         className={`mt-8 w-full py-4 rounded-xl font-mono text-xs uppercase tracking-wider transition-all ${t.featured ? "bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold shadow-lg shadow-amber-500/25" : "bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 font-bold"}`}
                       >
@@ -1210,10 +1277,10 @@ function App() {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button onClick={fetchAllData} className="px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 font-mono text-xs font-bold text-zinc-300 uppercase">
+              <button type="button" onClick={fetchAllData} className="px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 font-mono text-xs font-bold text-zinc-300 uppercase">
                 Sync MySQL
               </button>
-              <button onClick={handleLogout} className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/40 hover:bg-red-500 hover:text-white font-mono text-xs font-bold text-red-400 uppercase transition-all">
+              <button type="button" onClick={handleLogout} className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/40 hover:bg-red-500 hover:text-white font-mono text-xs font-bold text-red-400 uppercase transition-all">
                 End Session
               </button>
             </div>
@@ -1229,6 +1296,7 @@ function App() {
               { id: "payments", label: `05 // Ledger & Receipts (${payments.length})` }
             ].map((t) => (
               <button
+                type="button"
                 key={t.id}
                 onClick={() => { setAdminTab(t.id); playSfx(sfxOn, "thud"); }}
                 className={`px-4 py-2.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all ${adminTab === t.id ? "bg-amber-500 text-zinc-950 shadow-lg shadow-amber-500/20" : "bg-zinc-900 text-zinc-300 border border-zinc-800 hover:text-white"}`}
@@ -1289,7 +1357,7 @@ function App() {
                         <td className="py-3 px-3 font-mono text-xs text-zinc-400">{p.mode}</td>
                         <td className="py-3 px-3 font-mono text-xs text-zinc-400">{p.paidOn}</td>
                         <td className="py-3 px-3">
-                          <button onClick={() => setReceiptPayment(p)} className="px-3 py-1 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[11px] font-bold uppercase">
+                          <button type="button" onClick={() => setReceiptPayment(p)} className="px-3 py-1 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[11px] font-bold uppercase">
                             Receipt
                           </button>
                         </td>
@@ -1308,33 +1376,33 @@ function App() {
                 <h3 className="font-display text-2xl font-bold text-white uppercase">
                   {memberForm.id ? "Edit Athlete" : "Register Athlete"}
                 </h3>
-                <input required placeholder="Full Name" value={memberForm.name} onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <input required placeholder="Phone Number" value={memberForm.phone} onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Athlete full name" placeholder="Full Name" value={memberForm.name} onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Athlete phone number" placeholder="Phone Number" value={memberForm.phone} onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                 <div className="grid grid-cols-2 gap-3">
-                  <select value={memberForm.gender} onChange={(e) => setMemberForm({ ...memberForm, gender: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
+                  <select aria-label="Athlete gender" value={memberForm.gender} onChange={(e) => setMemberForm({ ...memberForm, gender: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                   </select>
-                  <input type="number" placeholder="Age" value={memberForm.age} onChange={(e) => setMemberForm({ ...memberForm, age: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <input type="number" aria-label="Athlete age" placeholder="Age" value={memberForm.age} onChange={(e) => setMemberForm({ ...memberForm, age: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <input type="number" placeholder="Height (cm)" value={memberForm.height} onChange={(e) => setMemberForm({ ...memberForm, height: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
-                  <input type="number" placeholder="Weight (kg)" value={memberForm.weight} onChange={(e) => setMemberForm({ ...memberForm, weight: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <input type="number" aria-label="Athlete height in centimeters" placeholder="Height (cm)" value={memberForm.height} onChange={(e) => setMemberForm({ ...memberForm, height: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
+                  <input type="number" aria-label="Athlete weight in kilograms" placeholder="Weight (kg)" value={memberForm.weight} onChange={(e) => setMemberForm({ ...memberForm, weight: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white" />
                 </div>
-                <select required value={memberForm.planName} onChange={(e) => setMemberForm({ ...memberForm, planName: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
+                <select required aria-label="Select membership tier" value={memberForm.planName} onChange={(e) => setMemberForm({ ...memberForm, planName: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
                   <option value="">Select Membership Tier</option>
                   {plans.map((p) => <option key={p.id} value={p.name}>{p.name} ({p.duration} mo - ₹{p.price})</option>)}
                   <option value="Iron Citizen">Iron Citizen (1 mo)</option>
                   <option value="Apex Beast">Apex Beast (1 mo)</option>
                   <option value="Kingdom Sovereign">Kingdom Sovereign (1 mo)</option>
                 </select>
-                <select value={memberForm.trainerId} onChange={(e) => setMemberForm({ ...memberForm, trainerId: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
+                <select aria-label="Assign coach" value={memberForm.trainerId} onChange={(e) => setMemberForm({ ...memberForm, trainerId: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
                   <option value="">Assign Vanguard Coach (Optional)</option>
                   {trainers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.speciality})</option>)}
                 </select>
                 <div>
-                  <label className="block font-mono text-[10px] text-zinc-400 uppercase mb-1">Start Date</label>
-                  <input type="date" value={memberForm.startDate} onChange={(e) => setMemberForm({ ...memberForm, startDate: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                  <label htmlFor="member-start-date" className="block font-mono text-[10px] text-zinc-400 uppercase mb-1">Start Date</label>
+                  <input id="member-start-date" aria-label="Membership start date" type="date" value={memberForm.startDate} onChange={(e) => setMemberForm({ ...memberForm, startDate: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                 </div>
                 <button type="submit" className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
                   {memberForm.id ? "Update Athlete" : "Save Athlete to MySQL"}
@@ -1344,7 +1412,7 @@ function App() {
               <div className="lg:col-span-8 bg-beast-card border border-zinc-800 rounded-2xl p-6 overflow-x-auto">
                 <div className="flex flex-col sm:flex-row justify-between gap-3 mb-4">
                   <h3 className="font-display text-2xl font-bold text-white uppercase">Athlete Roster</h3>
-                  <input placeholder="Search name, phone, plan..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-xs text-white w-full sm:w-64" />
+                  <input aria-label="Search athletes" placeholder="Search name, phone, plan..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-xs text-white w-full sm:w-64" />
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1373,8 +1441,8 @@ function App() {
                             </span>
                           </td>
                           <td className="py-3 px-2 flex gap-2">
-                            <button onClick={() => setMemberForm({ ...m, trainerId: m.trainerId || "" })} className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[10px] font-bold uppercase">Edit</button>
-                            <button onClick={() => handleDeleteMember(m.id)} className="px-2.5 py-1 rounded bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[10px] font-bold uppercase">Del</button>
+                            <button type="button" onClick={() => setMemberForm({ ...m, trainerId: m.trainerId || "" })} className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[10px] font-bold uppercase">Edit</button>
+                            <button type="button" onClick={() => handleDeleteMember(m.id)} className="px-2.5 py-1 rounded bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[10px] font-bold uppercase">Del</button>
                           </td>
                         </tr>
                       );
@@ -1390,9 +1458,9 @@ function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <form onSubmit={handleSaveTrainer} className="lg:col-span-4 bg-beast-card border border-zinc-800 rounded-2xl p-6 space-y-4 h-fit">
                 <h3 className="font-display text-2xl font-bold text-white uppercase">{trainerForm.id ? "Edit Coach" : "Add Vanguard Coach"}</h3>
-                <input required placeholder="Coach Name" value={trainerForm.name} onChange={(e) => setTrainerForm({ ...trainerForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <input required placeholder="Phone Number" value={trainerForm.phone} onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <input required placeholder="Speciality (e.g., Powerlifting, HYROX)" value={trainerForm.speciality} onChange={(e) => setTrainerForm({ ...trainerForm, speciality: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Coach name" placeholder="Coach Name" value={trainerForm.name} onChange={(e) => setTrainerForm({ ...trainerForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Coach phone number" placeholder="Phone Number" value={trainerForm.phone} onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Coach speciality" placeholder="Speciality (e.g., Powerlifting, HYROX)" value={trainerForm.speciality} onChange={(e) => setTrainerForm({ ...trainerForm, speciality: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                 <button type="submit" className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
                   {trainerForm.id ? "Update Coach" : "Save Coach"}
                 </button>
@@ -1407,8 +1475,8 @@ function App() {
                       <p className="font-mono text-xs text-zinc-400 mt-1">{t.phone}</p>
                     </div>
                     <div className="mt-4 pt-3 border-t border-zinc-800 flex gap-2">
-                      <button onClick={() => setTrainerForm(t)} className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[11px] font-bold uppercase">Edit</button>
-                      <button onClick={() => handleDeleteTrainer(t.id)} className="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[11px] font-bold uppercase">Remove</button>
+                      <button type="button" onClick={() => setTrainerForm(t)} className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 font-mono text-[11px] font-bold uppercase">Edit</button>
+                      <button type="button" onClick={() => handleDeleteTrainer(t.id)} className="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[11px] font-bold uppercase">Remove</button>
                     </div>
                   </div>
                 ))}
@@ -1421,9 +1489,9 @@ function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <form onSubmit={handleSavePlan} className="lg:col-span-4 bg-beast-card border border-zinc-800 rounded-2xl p-6 space-y-4 h-fit">
                 <h3 className="font-display text-2xl font-bold text-white uppercase">Create Membership Tier</h3>
-                <input required placeholder="Tier Name (e.g., Apex Beast)" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <input required type="number" min="1" placeholder="Duration (Months)" value={planForm.duration} onChange={(e) => setPlanForm({ ...planForm, duration: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <input required type="number" min="0" placeholder="Price (₹)" value={planForm.price} onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Membership tier name" placeholder="Tier Name (e.g., Apex Beast)" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Duration in months" type="number" min="1" placeholder="Duration (Months)" value={planForm.duration} onChange={(e) => setPlanForm({ ...planForm, duration: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input required aria-label="Plan price in rupees" type="number" min="0" placeholder="Price (₹)" value={planForm.price} onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                 <button type="submit" className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
                   Add Tier to MySQL
                 </button>
@@ -1437,7 +1505,7 @@ function App() {
                       <h4 className="font-display text-2xl font-bold text-white uppercase mt-1">{p.name}</h4>
                       <div className="font-display text-3xl font-bold text-amber-500 mt-3">₹{Number(p.price).toLocaleString()}</div>
                     </div>
-                    <button onClick={() => handleDeletePlan(p.id)} className="mt-5 w-full py-2 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[11px] font-bold uppercase">
+                    <button type="button" onClick={() => handleDeletePlan(p.id)} className="mt-5 w-full py-2 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white font-mono text-[11px] font-bold uppercase">
                       Delete Tier
                     </button>
                   </div>
@@ -1451,17 +1519,17 @@ function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <form onSubmit={handleRecordPayment} className="lg:col-span-4 bg-beast-card border border-zinc-800 rounded-2xl p-6 space-y-4 h-fit">
                 <h3 className="font-display text-2xl font-bold text-white uppercase">Log Fee Payment</h3>
-                <select required value={paymentForm.memberId} onChange={(e) => setPaymentForm({ ...paymentForm, memberId: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
+                <select required aria-label="Select athlete for payment" value={paymentForm.memberId} onChange={(e) => setPaymentForm({ ...paymentForm, memberId: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
                   <option value="">Select Athlete</option>
                   {members.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.planName || "No Plan"})</option>)}
                 </select>
-                <input required type="number" placeholder="Amount (₹)" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
-                <select value={paymentForm.mode} onChange={(e) => setPaymentForm({ ...paymentForm, mode: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
+                <input required aria-label="Payment amount in rupees" type="number" placeholder="Amount (₹)" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <select aria-label="Payment mode" value={paymentForm.mode} onChange={(e) => setPaymentForm({ ...paymentForm, mode: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white">
                   <option value="UPI">UPI / QR</option>
                   <option value="Card">Credit / Debit Card</option>
                   <option value="Cash">Cash</option>
                 </select>
-                <input type="date" value={paymentForm.paidOn} onChange={(e) => setPaymentForm({ ...paymentForm, paidOn: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
+                <input aria-label="Payment date" type="date" value={paymentForm.paidOn} onChange={(e) => setPaymentForm({ ...paymentForm, paidOn: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white" />
                 <button type="submit" className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
                   Record Payment
                 </button>
@@ -1489,7 +1557,7 @@ function App() {
                         <td className="py-3 px-2 font-mono text-xs text-zinc-400">{p.mode}</td>
                         <td className="py-3 px-2 font-mono text-xs text-zinc-400">{p.paidOn}</td>
                         <td className="py-3 px-2">
-                          <button onClick={() => setReceiptPayment(p)} className="px-3 py-1 rounded bg-amber-500 text-zinc-950 font-mono text-[10px] font-extrabold uppercase">
+                          <button type="button" onClick={() => setReceiptPayment(p)} className="px-3 py-1 rounded bg-amber-500 text-zinc-950 font-mono text-[10px] font-extrabold uppercase">
                             Print PDF
                           </button>
                         </td>
@@ -1509,7 +1577,7 @@ function App() {
       {keycardModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
           <div className="bg-beast-card border border-zinc-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 relative shadow-[0_0_80px_rgba(245,158,11,0.2)]">
-            <button onClick={() => setKeycardModal(null)} className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 z-30">✕</button>
+            <button type="button" onClick={() => setKeycardModal(null)} aria-label="Close keycard modal" title="Close" className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 z-30">✕</button>
 
             {/* Live Holographic Keycard */}
             <div className="mb-6">
@@ -1559,17 +1627,17 @@ function App() {
 
                 <form onSubmit={handleMintKeycard} className="mt-4 space-y-3.5">
                   <div>
-                    <label className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Athlete Full Name</label>
-                    <input type="text" required value={cardHolder} onChange={(e) => setCardHolder(e.target.value)} placeholder="Abhishek Sonawane" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
+                    <label htmlFor="keycard-holder-name" className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Athlete Full Name</label>
+                    <input id="keycard-holder-name" aria-label="Athlete full name" type="text" required value={cardHolder} onChange={(e) => setCardHolder(e.target.value)} placeholder="Abhishek Sonawane" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2">
-                      <label className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Mobile Number</label>
-                      <input type="tel" required value={cardPhone} onChange={(e) => setCardPhone(e.target.value)} placeholder="9423455266" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
+                      <label htmlFor="keycard-phone" className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Mobile Number</label>
+                      <input id="keycard-phone" aria-label="Athlete mobile number" type="tel" required value={cardPhone} onChange={(e) => setCardPhone(e.target.value)} placeholder="9423455266" className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
                     </div>
                     <div>
-                      <label className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Age</label>
-                      <input type="number" required value={cardAge} onChange={(e) => setCardAge(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
+                      <label htmlFor="keycard-age" className="block font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1">Age</label>
+                      <input id="keycard-age" aria-label="Athlete age" type="number" required value={cardAge} onChange={(e) => setCardAge(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
                     </div>
                   </div>
                   <button type="submit" disabled={submittingKeycard} className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-amber-500/25 transition-all">
@@ -1586,7 +1654,7 @@ function App() {
                 <p className="text-zinc-300 text-sm mt-2 leading-relaxed">
                   Welcome to the Kingdom, <strong className="text-white">{keycardSuccess.name}</strong>. Your <strong className="text-amber-400">{keycardSuccess.plan}</strong> keycard (<strong className="font-mono text-amber-400">{keycardSuccess.serial}</strong>) is active at reception.
                 </p>
-                <button onClick={() => setKeycardModal(null)} className="mt-5 w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-mono text-xs font-bold uppercase tracking-wider">
+                <button type="button" onClick={() => setKeycardModal(null)} className="mt-5 w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-mono text-xs font-bold uppercase tracking-wider">
                   Enter The Kingdom
                 </button>
               </div>
@@ -1599,15 +1667,15 @@ function App() {
       {facilityModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
           <div className="bg-beast-card border border-zinc-800 rounded-3xl max-w-md w-full p-6 sm:p-8 relative shadow-2xl">
-            <button onClick={() => setFacilityModal(null)} className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800">✕</button>
+            <button type="button" onClick={() => setFacilityModal(null)} aria-label="Close equipment modal" title="Close" className="absolute top-5 right-5 p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800">✕</button>
             <span className="font-mono text-amber-500 font-bold text-xs uppercase tracking-widest">Equipment Telemetry</span>
             <h3 className="font-display text-2xl font-bold text-white uppercase mt-1">{facilityModal.title}</h3>
             <p className="text-zinc-300 text-sm mt-4 leading-relaxed">{facilityModal.specs}</p>
             <div className="mt-6 flex gap-3">
-              <button onClick={() => { const t = facilityModal.title; setFacilityModal(null); openKeycard(`Arena Tour: ${t}`, "ARENA TOUR", "Arena Tour", 0, 0); }} className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
+              <button type="button" onClick={() => { const t = facilityModal.title; setFacilityModal(null); openKeycard(`Arena Tour: ${t}`, "ARENA TOUR", "Arena Tour", 0, 0); }} className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
                 Book Arena Tour
               </button>
-              <button onClick={() => setFacilityModal(null)} className="px-5 py-3 rounded-xl bg-zinc-900 text-zinc-300 border border-zinc-800 font-mono text-xs font-bold uppercase tracking-wider">
+              <button type="button" onClick={() => setFacilityModal(null)} className="px-5 py-3 rounded-xl bg-zinc-900 text-zinc-300 border border-zinc-800 font-mono text-xs font-bold uppercase tracking-wider">
                 Close
               </button>
             </div>
@@ -1639,10 +1707,10 @@ function App() {
               <span className="font-mono text-xl">₹{Number(receiptPayment.amount).toLocaleString()}</span>
             </div>
             <div className="mt-4 flex gap-3">
-              <button onClick={() => window.print()} className="flex-1 py-3 rounded-xl bg-zinc-900 text-amber-400 font-mono text-xs font-bold uppercase">
+              <button type="button" onClick={() => window.print()} className="flex-1 py-3 rounded-xl bg-zinc-900 text-amber-400 font-mono text-xs font-bold uppercase">
                 Print / Save PDF
               </button>
-              <button onClick={() => setReceiptPayment(null)} className="px-4 py-3 rounded-xl bg-zinc-200 text-zinc-800 font-mono text-xs font-bold uppercase">
+              <button type="button" onClick={() => setReceiptPayment(null)} className="px-4 py-3 rounded-xl bg-zinc-200 text-zinc-800 font-mono text-xs font-bold uppercase">
                 Close
               </button>
             </div>
